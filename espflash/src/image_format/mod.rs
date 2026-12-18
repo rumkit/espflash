@@ -11,6 +11,7 @@ use std::{
 
 use object::{
     Endianness,
+    FileKind,
     Object as _,
     ObjectSection as _,
     elf::{PT_LOAD, SHT_INIT_ARRAY, SHT_PROGBITS},
@@ -314,11 +315,16 @@ fn is_empty(flags: object::SectionFlags) -> bool {
     }
 }
 
+/// Whether `data` starts with the 32- or 64-bit ELF magic.
+pub fn is_elf(data: &[u8]) -> bool {
+    matches!(FileKind::parse(data), Ok(FileKind::Elf32 | FileKind::Elf64))
+}
+
 #[cfg(test)]
 mod test {
     use object::read::elf::ElfFile;
 
-    use super::segments;
+    use super::{is_elf, segments};
     use crate::target::Chip;
 
     #[test]
@@ -369,5 +375,15 @@ mod test {
         // their run address.
         assert!(segments.contains(&(0x50108100, 0x14)), "{segments:x?}");
         assert!(segments.contains(&(0x50108114, 4)), "{segments:x?}");
+    }
+
+    #[test]
+    fn is_elf_detects_file_format() {
+        assert!(is_elf(
+            &std::fs::read("tests/data/esp_hal_direct_boot_s3.elf").unwrap()
+        ));
+        assert!(!is_elf(
+            &std::fs::read("tests/data/esp_hal_direct_boot_s3.img").unwrap()
+        ));
     }
 }
